@@ -66,20 +66,25 @@ _TRANSIENT_PROVIDER_ERRORS = (
 )
 
 
+def _with_cause(app_error: AppError, cause: Exception) -> AppError:
+    app_error.__cause__ = cause
+    return app_error
+
+
 def classify_model_error(error: Exception) -> AppError:
     if isinstance(error, AppError):
         return error
     if isinstance(error, ModelAuthenticationError):
-        return ModelAuthenticationAppError()
+        return _with_cause(ModelAuthenticationAppError(), error)
     if isinstance(error, ModelRateLimitError):
-        return ModelBusyError()
+        return _with_cause(ModelBusyError(), error)
     if isinstance(error, (ModelTimeoutError, TimeoutError)):
-        return ModelTimeoutAppError()
+        return _with_cause(ModelTimeoutAppError(), error)
     if isinstance(error, _TRANSIENT_PROVIDER_ERRORS):
-        return ModelBusyError()
+        return _with_cause(ModelBusyError(), error)
     if isinstance(error, UnexpectedModelBehavior):
-        return ModelOutputError()
-    return ModelServiceError()
+        return _with_cause(ModelOutputError(), error)
+    return _with_cause(ModelServiceError(), error)
 
 
 def is_transient_model_error(error: Exception) -> bool:
