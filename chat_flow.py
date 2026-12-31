@@ -10,6 +10,7 @@ from errors import (
     ConfigurationError,
     DatabaseError,
     EvidenceMismatchError,
+    InvalidSubmissionStateError,
     classify_model_error,
     user_message,
 )
@@ -132,6 +133,11 @@ def _complete_drafts(
 ) -> bool:
     try:
         complete_submission(submission_id, drafts)
+    except InvalidSubmissionStateError as exc:
+        error = _log_error(exc, operation="save_submission", submission_id=submission_id)
+        st.session_state.held_submission = None
+        append_chat("assistant", user_message(error))
+        return False
     except DatabaseError as exc:
         error = _log_error(exc, operation="save_submission", submission_id=submission_id)
         _mark_failed(submission_id, error)
@@ -555,6 +561,13 @@ def retry_held_clarification() -> bool:
                 held["evidence"] or held["message"],
                 held["currency"],
             )
+        except InvalidSubmissionStateError as exc:
+            st.session_state.held_clarification = None
+            append_chat(
+                "assistant",
+                user_message(_log_error(exc, operation="save_clarification")),
+            )
+            return False
         except DatabaseError as exc:
             append_chat("assistant", user_message(_log_error(exc, operation="save_clarification")))
             return False
